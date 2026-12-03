@@ -29,3 +29,9 @@ Decisions: upgraded `org.mnode.ical4j:ical4j` from `4.0.0-rc3` to stable `4.1.1`
 Paths: `Java/pom.xml`, `progress.ai`
 Checks: `mvn -DskipTests clean compile` succeeded; resolved tree shows `commons-lang3:3.22.0` and no `commons-beanutils`; `mvn org.owasp:dependency-check-maven:check` BUILD SUCCESS with no CVE findings reported.
 Next: push `chore/fix-java-cves` and open a PR if requested.
+
+2026-12-03 — qSafe Chrome extension v0.1 scaffold
+Decisions: implemented Manifest V3 extension under `plugins/qsafe` using `chrome.debugger` + CDP `Network.responseReceived.securityDetails.keyExchangeGroup`; warn only on classical-only groups (x25519, P-256/384/521, ffdhe*); never warn on ML-KEM/Kyber hybrids such as X25519MLKEM768; unknown/debugger conflicts produce no false alarm.
+Paths: `plugins/qsafe/manifest.json`, `plugins/qsafe/background.js`, `plugins/qsafe/content.js`, `plugins/qsafe/popup.html`, `plugins/qsafe/popup.js`, `plugins/qsafe/styles.css`, `plugins/qsafe/README.md`, `progress.ai`
+Checks: `python3 -m json.tool manifest.json` OK; classifier unit cases all passed (classical warn / hybrid safe / empty unknown). Full browser debugger attach requires loading unpacked in Chrome (yellow debugger banner expected).
+Next: load unpacked from `plugins/qsafe`, refresh an HTTPS classical site and a hybrid PQ site to confirm the on-page bar; then PR when ready.

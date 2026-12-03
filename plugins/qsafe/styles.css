@@ -1,0 +1,50 @@
+#qsafe-warning-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 2147483647;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 10px 14px;
+  font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+  font-size: 13px;
+  line-height: 1.35;
+  color: #1a1208;
+  background: #f5c542;
+  border-bottom: 1px solid #c99212;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+}
+
+#qsafe-warning-bar[hidden] {
+  display: none !important;
+}
+
+#qsafe-warning-bar .qsafe-warning-text {
+  flex: 1;
+  min-width: 0;
+}
+
+#qsafe-warning-bar .qsafe-warning-text strong {
+  font-weight: 700;
+}
+
+#qsafe-warning-bar .qsafe-dismiss {
+  flex: 0 0 auto;
+  appearance: none;
+  border: 1px solid #8a6810;
+  background: #fff8e6;
+  color: #1a1208;
+  border-radius: 4px;
+  padding: 4px 10px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+#qsafe-warning-bar .qsafe-dismiss:hover {
+  background: #ffffff;
+}

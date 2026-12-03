@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>qSafe</title>
+    <style>
+      body {
+        margin: 0;
+        min-width: 280px;
+        font: 13px/1.4 ui-sans-serif, system-ui, sans-serif;
+        color: #1b1b1b;
+        background: #f7f7f5;
+      }
+      main {
+        padding: 12px 14px 14px;
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: 16px;
+      }
+      .row {
+        margin: 6px 0;
+      }
+      .label {
+        color: #555;
+      }
+      code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 12px;
+      }
+      .badge {
+        display: inline-block;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-weight: 600;
+        font-size: 12px;
+      }
+      .badge.warn {
+        background: #f5c542;
+        color: #1a1208;
+      }
+      .badge.safe {
+        background: #c8e6c9;
+        color: #1b5e20;
+      }
+      .badge.unknown {
+        background: #e0e0e0;
+        color: #424242;
+      }
+      .note {
+        margin-top: 10px;
+        color: #555;
+        font-size: 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>qSafe</h1>
+      <div class="row">
+        <span class="label">Status:</span>
+        <span id="status" class="badge unknown">…</span>
+      </div>
+      <div class="row">
+        <span class="label">Group:</span>
+        <code id="group">—</code>
+      </div>
+      <div class="row">
+        <span class="label">Protocol:</span>
+        <code id="protocol">—</code>
+      </div>
+      <p id="note" class="note"></p>
+    </main>
+    <script src="popup.js"></script>
+  </body>
+</html>
