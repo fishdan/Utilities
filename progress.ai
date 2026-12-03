@@ -17,3 +17,9 @@ Decisions: introduced a root `constitution.md` to define durable repo policy abo
 Paths: `constitution.md`, `start.ai`, `progress.ai`
 Checks: aligned `start.ai` to defer to `constitution.md` for durable policy and keep `start.ai` focused on session workflow.
 Next: use the constitution as the reference point for future repo-policy and workflow changes.
+
+2026-12-03 — machine check-in hook step
+Decisions: added the repo-local MACHINE CHECK-IN HOOK section to `start.ai` after Bootstrap, and copied the hook scripts from `fishdan/fishdan-terraform` main. No Java, TamperMonkey, plugin, or secrets change.
+Paths: `start.ai`, `scripts/check-checkin-hook.sh`, `scripts/check-checkin-hook.ps1`, `specs/machine-checkin-hook.md`, `progress.ai`
+Checks: script hashes match `fishdan-terraform` main; no GitHub Actions on this repo.
+Next: none; this step is complete.
