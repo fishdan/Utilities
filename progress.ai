@@ -23,3 +23,9 @@ Decisions: added the repo-local MACHINE CHECK-IN HOOK section to `start.ai` afte
 Paths: `start.ai`, `scripts/check-checkin-hook.sh`, `scripts/check-checkin-hook.ps1`, `specs/machine-checkin-hook.md`, `progress.ai`
 Checks: script hashes match `fishdan-terraform` main; no GitHub Actions on this repo.
 Next: none; this step is complete.
+
+2026-12-03 — fix Java OWASP CVEs from ical4j chain
+Decisions: upgraded `org.mnode.ical4j:ical4j` from `4.0.0-rc3` to stable `4.1.1`, which removes the `commons-validator` → `commons-beanutils@1.9.4` path (CVE-2025-48734); pinned `commons-lang3` to `3.22.0` via `dependencyManagement` because ical4j still brings `3.14.0` (< 3.18.0, CVE-2025-48924).
+Paths: `Java/pom.xml`, `progress.ai`
+Checks: `mvn -DskipTests clean compile` succeeded; resolved tree shows `commons-lang3:3.22.0` and no `commons-beanutils`; `mvn org.owasp:dependency-check-maven:check` BUILD SUCCESS with no CVE findings reported.
+Next: push `chore/fix-java-cves` and open a PR if requested.
