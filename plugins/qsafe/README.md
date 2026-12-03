@@ -17,7 +17,7 @@ If DevTools (or another debugger) already owns the tab, qSafe cannot attach and 
 1. Open `chrome://extensions`
 2. Enable **Developer mode**
 3. **Load unpacked** → select this `plugins/qsafe` folder
-4. Open an HTTPS site (refresh once if the popup still says unknown)
+4. Open an HTTPS site. On first attach, qSafe may **reload once** (bypass cache) so it can see the TLS handshake. If the popup still says unknown, close DevTools on that tab and reload again.
 
 ## Behavior
 

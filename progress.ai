@@ -35,3 +35,9 @@ Decisions: implemented Manifest V3 extension under `plugins/qsafe` using `chrome
 Paths: `plugins/qsafe/manifest.json`, `plugins/qsafe/background.js`, `plugins/qsafe/content.js`, `plugins/qsafe/popup.html`, `plugins/qsafe/popup.js`, `plugins/qsafe/styles.css`, `plugins/qsafe/README.md`, `progress.ai`
 Checks: `python3 -m json.tool manifest.json` OK; classifier unit cases all passed (classical warn / hybrid safe / empty unknown). Full browser debugger attach requires loading unpacked in Chrome (yellow debugger banner expected).
 Next: load unpacked from `plugins/qsafe`, refresh an HTTPS classical site and a hybrid PQ site to confirm the on-page bar; then PR when ready.
+
+2026-12-03 — fix qSafe missing TLS details after attach
+Decisions: after debugger attach, perform one bypass-cache reload so the main-document handshake is observed; disable cache via CDP while attached; fall back to same-origin resource `securityDetails` when the Document response lacks them (common with service workers).
+Paths: `plugins/qsafe/background.js`, `plugins/qsafe/README.md`, `progress.ai`
+Checks: classifier behavior unchanged; fix targets the “Debugger attached. Waiting…” stuck state reported on washingtonpost.com.
+Next: reload the unpacked extension in Chrome and retest WaPo / a hybrid PQ site.
