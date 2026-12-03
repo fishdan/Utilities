@@ -1,0 +1,32 @@
+{
+  "manifest_version": 3,
+  "name": "qSafe",
+  "version": "0.1.0",
+  "description": "Warns when a page's TLS key exchange is classical-only (e.g. X25519), not post-quantum hybrid.",
+  "permissions": [
+    "debugger",
+    "storage",
+    "tabs",
+    "scripting",
+    "webNavigation"
+  ],
+  "host_permissions": [
+    "https://*/*",
+    "http://*/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "qSafe",
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://*/*", "http://*/*"],
+      "js": ["content.js"],
+      "css": ["styles.css"],
+      "run_at": "document_start"
+    }
+  ]
+}
