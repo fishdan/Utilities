@@ -11,6 +11,10 @@ const tabState = new Map();
 const mainFrameIds = new Map();
 /** @type {Map<number, Set<string>>} Document requestIds believed to be main-frame */
 const mainDocRequestIds = new Map();
+/** One-shot bypass-cache reload after attach, keyed by tabId */
+const reloadAfterAttach = new Set();
+/** Prevent reload loops: tabId -> last reload timestamp */
+const lastForcedReloadAt = new Map();
 
 const CLASSICAL_EXACT = new Set([
   'x25519',
@@ -27,6 +31,14 @@ function isHttpsUrl(url) {
     return Boolean(url) && new URL(url).protocol === 'https:';
   } catch (_) {
     return false;
+  }
+}
+
+function originOf(url) {
+  try {
+    return new URL(url).origin;
+  } catch (_) {
+    return '';
   }
 }
 
@@ -114,10 +126,12 @@ function getTabState(tabId) {
   return tabState.get(tabId) || defaultState({ detail: 'No TLS group observed yet. Refresh the HTTPS page.' });
 }
 
-async function detach(tabId, reason) {
-  if (attachedTabId !== tabId && tabId != null) {
-    // Still try detach if we think another target might be attached.
-  }
+function hasResolvedGroup(tabId) {
+  const state = tabState.get(tabId);
+  return Boolean(state && state.group && (state.classification === 'warn' || state.classification === 'safe'));
+}
+
+async function detach(tabId) {
   const target = { tabId };
   try {
     await chrome.debugger.detach(target);
@@ -127,8 +141,33 @@ async function detach(tabId, reason) {
   if (attachedTabId === tabId) {
     attachedTabId = null;
   }
-  if (reason) {
-    // keep last classification unless we are clearing for non-https
+  reloadAfterAttach.delete(tabId);
+}
+
+async function maybeForceReload(tabId, reason) {
+  if (hasResolvedGroup(tabId)) {
+    return;
+  }
+  const now = Date.now();
+  const last = lastForcedReloadAt.get(tabId) || 0;
+  if (now - last < 8000) {
+    return;
+  }
+  if (!reloadAfterAttach.has(tabId)) {
+    return;
+  }
+  reloadAfterAttach.delete(tabId);
+  lastForcedReloadAt.set(tabId, now);
+  await setTabState(tabId, {
+    detail: reason || 'Reloading once (bypass cache) to capture main-document TLS details…',
+  });
+  try {
+    await chrome.tabs.reload(tabId, { bypassCache: true });
+  } catch (err) {
+    const message = err && err.message ? err.message : String(err);
+    await setTabState(tabId, {
+      detail: 'Could not auto-reload to capture TLS details: ' + message,
+    });
   }
 }
 
@@ -158,16 +197,26 @@ async function attach(tabId) {
   }
 
   attachedTabId = tabId;
+  reloadAfterAttach.add(tabId);
 
   try {
     await chrome.debugger.sendCommand({ tabId }, 'Page.enable');
     await chrome.debugger.sendCommand({ tabId }, 'Network.enable', {
       maxPostDataSize: 0,
     });
+    // Avoid serving a disk/SW cached document without securityDetails when we reload.
+    try {
+      await chrome.debugger.sendCommand({ tabId }, 'Network.setCacheDisabled', {
+        cacheDisabled: true,
+      });
+    } catch (_) {
+      // Optional.
+    }
     const frameTree = await chrome.debugger.sendCommand({ tabId }, 'Page.getFrameTree');
-    const mainId = frameTree && frameTree.frameTree && frameTree.frameTree.frame
-      ? frameTree.frameTree.frame.id
-      : null;
+    const mainId =
+      frameTree && frameTree.frameTree && frameTree.frameTree.frame
+        ? frameTree.frameTree.frame.id
+        : null;
     if (mainId) {
       mainFrameIds.set(tabId, mainId);
     }
@@ -186,8 +235,14 @@ async function attach(tabId) {
     classification: 'unknown',
     group: '',
     protocol: '',
-    detail: 'Debugger attached. Waiting for main-document TLS details (refresh if needed).',
+    detail: 'Debugger attached. Capturing TLS details…',
   });
+
+  // The main-document response often already finished before attach. Force one reload.
+  setTimeout(() => {
+    maybeForceReload(tabId, 'Reloading once (bypass cache) to capture main-document TLS details…');
+  }, 400);
+
   return true;
 }
 
@@ -216,8 +271,51 @@ function isMainDocumentEvent(tabId, params) {
   if (mainId && params.frameId) {
     return params.frameId === mainId;
   }
-  // Fallback: Document events without iframe frame mismatch — accept cautiously.
-  return !params.frameId || params.frameId === mainId;
+  // Many Document events are top-level; accept when we cannot prove otherwise.
+  return true;
+}
+
+async function applySecurity(tabId, url, security, sourceLabel) {
+  if (!security) {
+    return false;
+  }
+
+  const classified = classifyGroup(security.group);
+  let detail = '';
+  if (classified.classification === 'warn') {
+    detail = 'Classical-only key exchange — warning bar shown. (' + sourceLabel + ')';
+  } else if (classified.classification === 'safe') {
+    detail = 'Hybrid or post-quantum key exchange — no warning. (' + sourceLabel + ')';
+  } else if (!security.group) {
+    detail = 'securityDetails present but keyExchangeGroup empty. (' + sourceLabel + ')';
+  } else {
+    detail = 'Unrecognized group; no warning (avoid false alarm). (' + sourceLabel + ')';
+  }
+
+  // Prefer a resolved warn/safe; don't overwrite those with unknown from a weaker sample.
+  const prev = tabState.get(tabId);
+  if (
+    prev &&
+    (prev.classification === 'warn' || prev.classification === 'safe') &&
+    classified.classification === 'unknown'
+  ) {
+    return false;
+  }
+
+  await setTabState(tabId, {
+    classification: classified.classification,
+    group: classified.group || security.group,
+    protocol: security.protocol,
+    keyExchange: security.keyExchange,
+    cipher: security.cipher,
+    url,
+    detail,
+  });
+
+  if (classified.classification === 'warn' || classified.classification === 'safe') {
+    reloadAfterAttach.delete(tabId);
+  }
+  return classified.classification === 'warn' || classified.classification === 'safe';
 }
 
 async function handleRequestWillBeSent(tabId, params) {
@@ -238,53 +336,45 @@ async function handleRequestWillBeSent(tabId, params) {
 }
 
 async function handleResponseReceived(tabId, params) {
-  if (!isMainDocumentEvent(tabId, params)) {
-    return;
-  }
-
-  const response = params.response || {};
+  const response = params && params.response ? params.response : {};
   const url = response.url || '';
   if (!isHttpsUrl(url)) {
-    await setTabState(tabId, {
-      classification: 'unknown',
-      group: '',
-      url,
-      detail: 'Main document is not HTTPS; no warning.',
-    });
     return;
   }
 
   const security = extractSecurity(response);
   if (!security) {
-    await setTabState(tabId, {
-      classification: 'unknown',
-      url,
-      detail: 'No securityDetails on main document response.',
-    });
+    if (isMainDocumentEvent(tabId, params)) {
+      await setTabState(tabId, {
+        classification: 'unknown',
+        url,
+        detail:
+          'Main document had no securityDetails (often cache/service worker). Waiting for same-origin TLS sample or reload…',
+      });
+    }
     return;
   }
 
-  const classified = classifyGroup(security.group);
-  let detail = '';
-  if (classified.classification === 'warn') {
-    detail = 'Classical-only key exchange — warning bar shown.';
-  } else if (classified.classification === 'safe') {
-    detail = 'Hybrid or post-quantum key exchange — no warning.';
-  } else if (!security.group) {
-    detail = 'securityDetails present but keyExchangeGroup empty.';
-  } else {
-    detail = 'Unrecognized group; no warning (avoid false alarm).';
+  if (isMainDocumentEvent(tabId, params)) {
+    await applySecurity(tabId, url, security, 'main document');
+    return;
   }
 
-  await setTabState(tabId, {
-    classification: classified.classification,
-    group: classified.group || security.group,
-    protocol: security.protocol,
-    keyExchange: security.keyExchange,
-    cipher: security.cipher,
-    url,
-    detail,
-  });
+  // Fallback: same-origin subresource TLS details when Document had none / was missed.
+  if (hasResolvedGroup(tabId)) {
+    return;
+  }
+  let tabUrl = '';
+  try {
+    const tab = await chrome.tabs.get(tabId);
+    tabUrl = tab.url || '';
+  } catch (_) {
+    return;
+  }
+  if (!tabUrl || originOf(url) !== originOf(tabUrl)) {
+    return;
+  }
+  await applySecurity(tabId, url, security, 'same-origin resource fallback');
 }
 
 chrome.debugger.onEvent.addListener((source, method, params) => {
@@ -311,15 +401,15 @@ chrome.debugger.onDetach.addListener((source, reason) => {
   if (attachedTabId === source.tabId) {
     attachedTabId = null;
   }
+  reloadAfterAttach.delete(source.tabId);
   const prev = getTabState(source.tabId);
   setTabState(source.tabId, {
     classification: 'unknown',
     group: '',
     detail:
       reason === 'canceled'
-        ? 'Debugger detached (canceled). Open DevTools elsewhere? Refresh after closing it.'
+        ? 'Debugger detached (canceled). Close DevTools on this tab, then reload.'
         : 'Debugger detached (' + reason + ').',
-    // Keep last known group in detail only; clear warn to avoid stale bar.
     url: prev.url,
   });
 });
@@ -356,6 +446,8 @@ chrome.tabs.onRemoved.addListener(async (tabId) => {
   tabState.delete(tabId);
   mainFrameIds.delete(tabId);
   mainDocRequestIds.delete(tabId);
+  reloadAfterAttach.delete(tabId);
+  lastForcedReloadAt.delete(tabId);
   if (attachedTabId === tabId) {
     attachedTabId = null;
   }
@@ -366,7 +458,6 @@ chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
   if (changeInfo.status !== 'loading' && !changeInfo.url) {
     return;
   }
-  // Only manage the active tab to limit the debugger banner footprint.
   const [active] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (!active || active.id !== tabId) {
     return;
@@ -406,10 +497,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 });
 
-// Classify helpers exported for manual testing via service worker console if needed.
 self.qsafeClassifyGroup = classifyGroup;
 
-// Best-effort: attach to current active tab on worker start.
 chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
   const tab = tabs && tabs[0];
   if (tab) {
