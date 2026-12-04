@@ -47,3 +47,9 @@ Decisions: added a userscript that wiggles the mouse slightly every 30 seconds s
 Paths: `TamperMonkey/MouseWiggle.user.js`, `specs/mousewiggle.md`, `progress.ai`
 Checks: `node --check TamperMonkey/MouseWiggle.user.js` passed.
 Next: open a PR to main; Dan merges.
+
+2026-12-04 — MouseWiggle same-origin keepalive ping
+Decisions: added a separate 5-minute timer (`KEEPALIVE_MINUTES`) that sends `fetch(location.href, { method: 'HEAD', credentials: 'include', cache: 'no-store' })` and logs `[keepalive] ping` so the login session stays alive; left the 30-second mouse wiggle on its own timer. Bumped the userscript to 1.1.0.
+Paths: `TamperMonkey/MouseWiggle.user.js`, `specs/mousewiggle.md`, `progress.ai`
+Checks: `node --check TamperMonkey/MouseWiggle.user.js` passed.
+Next: push to `feature/mousewiggle` (PR #11); Dan merges.

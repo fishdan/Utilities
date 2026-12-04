@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         MouseWiggle
 // @namespace    http://tampermonkey.net/
-// @version      1.0.0
-// @description  Periodically sends tiny mouse movements so a page does not treat you as idle. Default site: fishdan.com.
+// @version      1.1.0
+// @description  Sends tiny mouse movements so a page does not treat you as idle, and every 5 minutes pings the current page with a same-origin HEAD request to help keep the session alive. Default site: fishdan.com.
 // @author       Dan Fishman
 // @match        https://fishdan.com/*
 // @match        https://*.fishdan.com/*
@@ -54,16 +54,24 @@
 //   That is not recommended. It will fire mouse events on sites you did
 //   not mean to keep "awake."
 //
-// HOW OFTEN IT WIGGLES
+// HOW OFTEN IT WIGGLES AND KEEPS THE SESSION ALIVE
 //
 // Change INTERVAL_SECONDS near the top of the code below (the default is
-// 30). That is how many seconds pass between each small movement.
+// 30). That is how many seconds pass between each small mouse movement.
+//
+// Change KEEPALIVE_MINUTES (the default is 5) to control how often the
+// script pings the current page with a same-origin HEAD request
+// (credentials included, not cached) to help keep the login session
+// alive. That ping only talks to the page you are already on.
 
 (function () {
     'use strict';
 
     // Seconds between wiggles. Change this if you want it more or less often.
     const INTERVAL_SECONDS = 30;
+
+    // Minutes between same-origin HEAD pings that help keep the session alive.
+    const KEEPALIVE_MINUTES = 5;
 
     const MOVES_PER_TICK = 3;
     const MOVE_PX = 2;
@@ -131,11 +139,22 @@
         tickCount += 1;
     }
 
+    function keepalive() {
+        fetch(location.href, { method: 'HEAD', credentials: 'include', cache: 'no-store' })
+            .catch(() => {});
+
+        console.log('[keepalive] ping', new Date().toLocaleTimeString());
+    }
+
     console.log(
         'MouseWiggle: sending a few tiny mousemove/pointermove events every ' +
             INTERVAL_SECONDS +
-            ' seconds so this page sees activity.'
+            ' seconds so this page sees activity, and a same-origin HEAD ping every ' +
+            KEEPALIVE_MINUTES +
+            ' minutes to help keep the session alive.'
     );
     wiggle();
     setInterval(wiggle, INTERVAL_SECONDS * 1000);
+    keepalive();
+    setInterval(keepalive, KEEPALIVE_MINUTES * 60 * 1000);
 })();
