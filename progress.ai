@@ -41,3 +41,15 @@ Decisions: after debugger attach, perform one bypass-cache reload so the main-do
 Paths: `plugins/qsafe/background.js`, `plugins/qsafe/README.md`, `progress.ai`
 Checks: classifier behavior unchanged; fix targets the “Debugger attached. Waiting…” stuck state reported on washingtonpost.com.
 Next: reload the unpacked extension in Chrome and retest WaPo / a hybrid PQ site.
+
+2026-12-04 — MouseWiggle Tampermonkey script
+Decisions: added a userscript that wiggles the mouse slightly every 30 seconds so a page does not treat the session as idle; default @match is fishdan.com only (apex and subdomains, http and https), with a beginner comment on changing @match in the Tampermonkey dashboard.
+Paths: `TamperMonkey/MouseWiggle.user.js`, `specs/mousewiggle.md`, `progress.ai`
+Checks: `node --check TamperMonkey/MouseWiggle.user.js` passed.
+Next: open a PR to main; Dan merges.
+
+2026-12-04 — MouseWiggle same-origin keepalive ping
+Decisions: added a separate 5-minute timer (`KEEPALIVE_MINUTES`) that sends `fetch(location.href, { method: 'HEAD', credentials: 'include', cache: 'no-store' })` and logs `[keepalive] ping` so the login session stays alive; left the 30-second mouse wiggle on its own timer. Bumped the userscript to 1.1.0.
+Paths: `TamperMonkey/MouseWiggle.user.js`, `specs/mousewiggle.md`, `progress.ai`
+Checks: `node --check TamperMonkey/MouseWiggle.user.js` passed.
+Next: push to `feature/mousewiggle` (PR #11); Dan merges.
