@@ -1,0 +1,101 @@
+=== fishdan Substack Publisher ===
+Contributors: fishdan
+Tags: substack, newsletter, publishing
+Requires at least: 6.2
+Tested up to: 7.2
+Requires PHP: 8.0
+Stable tag: 0.1.0
+License: GPLv2 or later
+License URI: https://www.gnu.org/licenses/gpl-2.0.html
+
+Creates a Substack draft from a new WordPress post, and optionally publishes it with subscriber email.
+
+== Description ==
+
+fishdan Substack Publisher connects one WordPress site to one Substack publication. When a selected post type is published for the first time, the plugin converts supported Gutenberg blocks to Substack's document format and creates a draft. It can also set the featured image as the Substack cover.
+
+The default mode is drafts only. Publishing and emailing subscribers is a separate, explicit setting.
+
+This plugin does not update or delete Substack posts. Editing a WordPress post after it has been sent does not send another email.
+
+**Important:** Substack does not offer a public API for this. The plugin uses the private endpoints used by Substack's own editor, authenticated with your browser session cookie. Those endpoints can change, and cookies expire. Only use this with a publication you own, and review Substack's current terms before relying on it.
+
+**Supported content**
+
+* Paragraphs, headings, lists, quotes, code blocks, preformatted text, separators, and groups/columns.
+* Bold, italic, links, inline code, and line breaks.
+* Featured images.
+
+Unsupported blocks stop the automatic publish and mark the post for review. The plugin does not send a partial article to subscribers.
+
+== Installation ==
+
+1. Upload and activate the plugin.
+2. Go to Settings > Substack Publisher.
+3. Enter your publication URL and session cookie.
+4. Save and use Test connection.
+5. Leave the mode as drafts only until you have checked the generated drafts.
+6. To email subscribers, explicitly select Publish and email subscribers.
+
+The session cookie is usually named substack.sid, or connect.sid on older sessions. Copy the value from DevTools > Application > Cookies for your publication domain in a browser where you are signed in. Leave Show URL-decoded unchecked. It is a password and is stored encrypted using your WordPress security salts. The settings page shows the saved value to administrators.
+
+== Frequently Asked Questions ==
+
+= Does this use an official Substack API? =
+
+No. Substack does not provide a public API for creating posts. The plugin relies on private endpoints and a browser session cookie.
+
+= Will publishing a WordPress post email subscribers? =
+
+Only when Publish and email subscribers is selected. Drafts-only mode never calls Substack's publish endpoint.
+
+= What happens when the cookie expires? =
+
+The plugin stops and shows a connection error. Sign in to Substack again, copy a fresh substack.sid cookie, and test the connection.
+
+= What happens to unsupported blocks? =
+
+The post is marked as needing review and nothing is sent to Substack. This prevents subscribers from receiving an incomplete article.
+
+= Can it update a post that is already live? =
+
+No. This version only handles first publication. It never rewrites a live Substack post.
+
+== Troubleshooting ==
+
+= WordPress says the plugin file does not exist =
+
+The web server cannot read the plugin files. Owner-only permissions such as 700/600 cause WordPress to deactivate the plugin. Make the files readable by the web server user, then activate again.
+
+= I only see substack.sid, not connect.sid =
+
+Copy substack.sid. Current Substack sessions use that name. Do not copy substack.lli.
+
+= Which publication URL should I use? =
+
+Use the publication homepage, such as https://yourname.substack.com. Do not use the profile URL https://substack.com/@yourhandle, and do not use https://substack.com.
+
+= Test connection says Subscription not found =
+
+That message came from the reader-subscription endpoint. Current plugin versions look up the publication and signed-in profile instead. Update the plugin if you still see it.
+
+= Test connection says the session cookie was rejected =
+
+Paste the full substack.sid value, click Save connection, confirm the saved value still starts with s%3A, then click Test connection. Test connection uses the last saved cookie. WordPress sanitize_text_field() must not be used on the cookie, because it strips %xx sequences.
+
+= I published a post and no Substack draft appeared =
+
+The plugin queues WP-Cron. Cron runs when someone loads the WordPress site, and the site hostname must resolve on the server. Check the Substack box on the post editor for Queued, Needs review, or Connection needed.
+
+= Does every WordPress user trigger a Substack draft? =
+
+Any user who can publish an enabled post type can trigger it. By default only Posts are enabled. The Substack byline is the connected Substack account.
+
+== Changelog ==
+
+= 0.1.0 =
+* Initial release.
+* Gutenberg block conversion.
+* Encrypted connection settings.
+* Drafts-only and publish-and-email modes.
+* Per-post status and error reporting.

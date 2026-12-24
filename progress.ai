@@ -53,3 +53,39 @@ Decisions: added a separate 5-minute timer (`KEEPALIVE_MINUTES`) that sends `fet
 Paths: `TamperMonkey/MouseWiggle.user.js`, `specs/mousewiggle.md`, `progress.ai`
 Checks: `node --check TamperMonkey/MouseWiggle.user.js` passed.
 Next: push to `feature/mousewiggle` (PR #11); Dan merges.
+
+2026-12-21 — import fishdan Substack Publisher
+Decisions: copied the in-progress WordPress plugin from `/var/www/wpdev/wp-content/plugins/fishdan-substack` into `plugins/fishdan-substack` without behavior changes; recorded the current 0.1.0 contract in `specs/fishdan-substack.md`. Default mode remains drafts only; publish-and-email stays explicit. No new dependencies.
+Paths: `plugins/fishdan-substack/`, `specs/fishdan-substack.md`, `progress.ai`
+Checks: `php -l` passed on all plugin PHP files; `diff -rq` showed the repo copy matches the wpdev source; `wp eval-file /var/www/wpdev/wp-content/plugins/fishdan-substack/tests/run.php --path=/var/www/wpdev` reported all checks passed.
+Next: commit on `feature/fishdan-substack` if requested; live Substack draft/publish testing is still out of scope for this import.
+
+2026-12-21 — accept Substack substack.sid cookie
+Decisions: Substack now issues `substack.sid` for this account; the plugin still asked for and sent only `connect.sid`. Settings now ask for the session cookie, preferring `substack.sid`, and requests send both cookie names with the same value. Local wpdev loads the plugin through a symlink to `plugins/fishdan-substack` so there is one tree to edit. Previous wpdev directory backed up at `/tmp/fishdan-substack.wpdev-backup-20261221`.
+Paths: `plugins/fishdan-substack/includes/ApiClient.php`, `plugins/fishdan-substack/includes/Admin.php`, `plugins/fishdan-substack/includes/Credentials.php`, `plugins/fishdan-substack/readme.txt`, `plugins/fishdan-substack/tests/run.php`, `specs/fishdan-substack.md`, `progress.ai`
+Checks: `php -l` passed; `wp eval-file` through the wpdev symlink reported all checks passed, including the new cookie-header assertions; plugin remained active; homepage returned 200.
+Next: paste a fresh `substack.sid` value in Settings > Substack Publisher and use Test connection. Rotate the cookie if it was exposed in a screenshot.
+
+2026-12-21 — fix Substack connection identity lookup
+Decisions: Test connection had called `GET /api/v1/subscription`, which is the reader-subscription endpoint and returns HTTP 404 `Subscription not found` even when signed out. Identity now comes from publication `GET /api/v1/publication` plus `GET https://substack.com/api/v1/user/profile/self`. The currently saved cookie does not authenticate.
+Paths: `plugins/fishdan-substack/includes/ApiClient.php`, `plugins/fishdan-substack/tests/run.php`, `specs/fishdan-substack.md`, `progress.ai`
+Checks: `php -l` passed; offline `wp eval-file` checks passed; live whoami with the saved cookie now reports that Substack rejected the session cookie.
+Next: paste the full `substack.sid` value, which normally starts with `s%3A`, then Test connection again.
+
+2026-12-21 — show saved Substack session cookie
+Decisions: the settings page now shows the saved session cookie in a text field instead of a password field, so an administrator can confirm what WordPress stored. The value is still encrypted at rest.
+Paths: `plugins/fishdan-substack/includes/Admin.php`, `plugins/fishdan-substack/includes/Credentials.php`, `plugins/fishdan-substack/readme.txt`, `specs/fishdan-substack.md`, `progress.ai`
+Checks: `php -l` passed; rendering the settings page as an administrator included the saved cookie in a text input; offline `wp eval-file` checks passed.
+Next: reload Settings > Substack Publisher, confirm the visible cookie matches DevTools, save if needed, then Test connection.
+
+2026-12-21 — preserve Substack cookie percent encodings on save
+Decisions: Save connection had passed the cookie through `sanitize_text_field()`, which strips `%xx` sequences such as `%3A`, `%2F`, and `%2B`. Cookie saves now use `Credentials::sanitize_session_token()`, which keeps those encodings.
+Paths: `plugins/fishdan-substack/includes/Admin.php`, `plugins/fishdan-substack/includes/Credentials.php`, `plugins/fishdan-substack/tests/run.php`, `specs/fishdan-substack.md`, `progress.ai`
+Checks: `php -l` passed; sanitizer demo kept `s%3Aabc%2Fdef%2Bghi`; offline `wp eval-file` checks passed.
+Next: paste the full `substack.sid` value again, Save connection, confirm the field still starts with `s%3A`, then Test connection.
+
+2026-12-21 — document Substack plugin setup failures
+Decisions: added `plugins/fishdan-substack/README.md` and a readme.txt troubleshooting section covering the failures seen on wpdev: unreadable plugin files, `substack.sid` vs `connect.sid`, publication URL vs profile URL, cookie save/test order, `%xx` stripping, WP-Cron/hostname loopback, unsupported blocks, and first-publish-only behavior. Live drafts-only test created Substack draft 230306882 from WordPress post 100 after the queued cron job was run by hand because this server cannot resolve `wpdev.local`.
+Paths: `plugins/fishdan-substack/README.md`, `plugins/fishdan-substack/readme.txt`, `specs/fishdan-substack.md`, `progress.ai`
+Checks: documentation only; plugin behavior unchanged in this step.
+Next: commit, push `feature/fishdan-substack`, and open a PR.
