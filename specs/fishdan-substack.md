@@ -30,12 +30,12 @@ Paragraphs, headings, lists, quotes, code blocks, preformatted text, separators,
 
 - Substack has no public API for this. The plugin uses the private editor endpoints with the author's session cookie. Cookies expire. Use only with a publication the site owner controls.
 - No update or delete path for Substack posts.
-- No new third-party PHP libraries. HTTP goes through the WordPress HTTP API.
+- Substack HTTP goes through the WordPress HTTP API. GitHub update checks use the vendored Plugin Update Checker library.
 - Do not commit cookies, salts, or other secrets.
 
 ## Out of scope for this import
 
-- WordPress.org packaging or a release workflow. Local wpdev development uses a symlink from `/var/www/wpdev/wp-content/plugins/fishdan-substack` to this repo copy so there is only one tree to edit.
+- WordPress.org packaging. GitHub release updates are specified in `specs/fishdan-substack-github-updates.md`. Local wpdev development uses a symlink from `/var/www/wpdev/wp-content/plugins/fishdan-substack` to this repo copy so there is only one tree to edit.
 - Publish-and-email against a real publication. Drafts-only live testing was done on the local wpdev site.
 
 ## Checks

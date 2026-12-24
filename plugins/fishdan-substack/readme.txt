@@ -30,12 +30,23 @@ Unsupported blocks stop the automatic publish and mark the post for review. The 
 
 == Installation ==
 
-1. Upload and activate the plugin.
-2. Go to Settings > Substack Publisher.
-3. Enter your publication URL and session cookie.
-4. Save and use Test connection.
-5. Leave the mode as drafts only until you have checked the generated drafts.
-6. To email subscribers, explicitly select Publish and email subscribers.
+1. After the plugin has a dedicated repository under the fishdan-plugins organization, download fishdan-substack.zip from that repository's GitHub release and upload it in Plugins > Add New > Upload Plugin. WordPress installs it as wp-content/plugins/fishdan-substack.
+2. Activate the plugin.
+3. Go to Settings > Substack Publisher.
+4. Enter your publication URL and session cookie.
+5. Save and use Test connection.
+6. Leave the mode as drafts only until you have checked the generated drafts.
+7. To email subscribers, explicitly select Publish and email subscribers.
+
+The first installed copy must already include the GitHub update checker. Later versions can then be installed from Dashboard > Updates or the Plugins screen when a newer release of the configured repository publishes fishdan-substack.zip.
+
+== Updates ==
+
+This plugin checks GitHub releases of a configurable repository. Set DFISH_SUBSTACK_GITHUB_REPO, or the dfish_substack_github_repo filter, to owner/name of the dedicated fishdan-plugins repository. Do not point updates at fishdan/Utilities. That repository holds several plugins and a shared release stream.
+
+The checker ignores releases that do not include the asset fishdan-substack.zip. When a matching release has a newer version, WordPress offers the update on Dashboard > Updates and on Plugins.
+
+Do not create a fishdan/Utilities tag or release for this plugin. After the dedicated repository exists, set the plugin header Version, DFISH_SUBSTACK_VERSION, and Stable tag to the same number, set DFISH_SUBSTACK_GITHUB_REPO and the workflow RELEASE_REPOSITORY to that owner/name, and create a GitHub release tagged vMAJOR.MINOR.PATCH such as v0.1.1. The workflow attaches fishdan-substack.zip. The workflow fails if those version strings do not match the tag.
 
 The session cookie is usually named substack.sid, or connect.sid on older sessions. Copy the value from DevTools > Application > Cookies for your publication domain in a browser where you are signed in. Leave Show URL-decoded unchecked. It is a password and is stored encrypted using your WordPress security salts. The settings page shows the saved value to administrators.
 
@@ -95,6 +106,7 @@ Any user who can publish an enabled post type can trigger it. By default only Po
 
 = 0.1.1 =
 * Adds a Publish on Substack button on the post edit screen for users who can publish posts. The button opens the stored Substack draft, or the publication drafts list, in a new tab. It does not publish or email.
+* Checks a configurable GitHub repository for fishdan-substack.zip and offers WordPress dashboard updates. The repository must be the dedicated fishdan-plugins repo, not fishdan/Utilities.
 
 = 0.1.0 =
 * Initial release.

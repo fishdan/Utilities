@@ -1,0 +1,125 @@
+# Build plugins/fishdan-substack as fishdan-substack.zip.
+# WordPress installs that zip as wp-content/plugins/fishdan-substack.
+#
+# Tag format: vMAJOR.MINOR.PATCH (example: v0.1.1). The plugin header Version,
+# DFISH_SUBSTACK_VERSION, and readme.txt Stable tag must match the tag without
+# the leading v. A mismatch fails the workflow.
+#
+# fishdan/Utilities holds several plugins and a shared release stream. This
+# workflow never creates a tag or GitHub release in fishdan/Utilities. After
+# the plugin moves to a dedicated repository under the fishdan-plugins
+# organization, run this workflow there so it can attach the zip to that
+# repository's release. Set DFISH_SUBSTACK_GITHUB_REPO in the plugin to the
+# same owner/name.
+
+name: fishdan-substack-release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  # Dedicated plugin repository. Leave this unused while the plugin still
+  # lives in fishdan/Utilities. After the move, set it to owner/name of the
+  # fishdan-plugins repository that should receive the release asset.
+  RELEASE_REPOSITORY: ''
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Resolve tag
+        id: meta
+        run: |
+          set -eu
+          EVENT="${{ github.event_name }}"
+          TAG=""
+          if [ "$EVENT" = "release" ]; then
+            TAG="${{ github.event.release.tag_name }}"
+          elif [ "$EVENT" = "push" ]; then
+            TAG="${GITHUB_REF_NAME}"
+          fi
+
+          echo "event=$EVENT" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+          PUBLISH=false
+          if [ "$EVENT" != "workflow_dispatch" ] \
+            && [ "${{ github.repository }}" != "fishdan/Utilities" ] \
+            && [ -n "${RELEASE_REPOSITORY}" ] \
+            && [ "${{ github.repository }}" = "${RELEASE_REPOSITORY}" ]; then
+            PUBLISH=true
+          fi
+
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if ! printf '%s\n' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "Skipping tag '$TAG': fishdan-substack releases use vMAJOR.MINOR.PATCH."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [ "${{ github.repository }}" = "fishdan/Utilities" ]; then
+            echo "Building the zip only. fishdan/Utilities is not the release repository for this plugin."
+            PUBLISH=false
+          fi
+
+          echo "publish=$PUBLISH" >> "$GITHUB_OUTPUT"
+          echo "skip=false" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout
+        if: steps.meta.outputs.skip != 'true'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.meta.outputs.tag || github.sha }}
+
+      - name: Build plugin zip
+        if: steps.meta.outputs.skip != 'true'
+        env:
+          FISHDAN_RELEASE_TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          set -eu
+          chmod +x scripts/build-fishdan-substack-zip.sh
+          if [ -n "${FISHDAN_RELEASE_TAG}" ]; then
+            export GITHUB_REF_TYPE=tag
+            export GITHUB_REF_NAME="${FISHDAN_RELEASE_TAG}"
+          fi
+          scripts/build-fishdan-substack-zip.sh "$GITHUB_WORKSPACE/fishdan-substack.zip"
+          unzip -l fishdan-substack.zip | head -40
+
+      - name: Upload workflow artifact
+        if: steps.meta.outputs.skip != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: fishdan-substack-zip
+          path: fishdan-substack.zip
+          if-no-files-found: error
+
+      - name: Attach zip to GitHub release
+        if: steps.meta.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          set -eu
+          if [ "${{ github.repository }}" = "fishdan/Utilities" ]; then
+            echo "Refusing to create or update a release in fishdan/Utilities."
+            exit 1
+          fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" fishdan-substack.zip --clobber
+          else
+            gh release create "$TAG" fishdan-substack.zip --title "fishdan Substack Publisher ${TAG}" --generate-notes
+          fi

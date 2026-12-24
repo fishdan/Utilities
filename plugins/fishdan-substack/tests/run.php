@@ -23,6 +23,7 @@ use DFish\Substack\ConversionException;
 use DFish\Substack\Credentials;
 use DFish\Substack\Options;
 use DFish\Substack\Publisher;
+use DFish\Substack\Updates;
 
 $failures = 0;
 $created  = array();
@@ -53,6 +54,11 @@ class Fake_Substack {
 	public $auth_fail = false;
 
 	public function handle( $preempt, $args, $url ) {
+		$host = (string) wp_parse_url( $url, PHP_URL_HOST );
+		if ( ! in_array( $host, array( 'test.substack.com', 'other.substack.com', 'substack.com' ), true ) ) {
+			return $preempt;
+		}
+
 		$method = strtoupper( $args['method'] );
 		$path   = (string) wp_parse_url( $url, PHP_URL_PATH );
 		$body   = isset( $args['body'] ) ? json_decode( $args['body'], true ) : null;
@@ -482,6 +488,157 @@ try {
 		require_once ABSPATH . 'wp-admin/includes/user.php';
 		wp_delete_user( (int) $contributor_id );
 	}
+
+	same( '', Updates::github_repo(), 'update repository stays unset until the dedicated fishdan-plugins repo is configured' );
+	same( '', Updates::repo_url(), 'update checker does not target fishdan/Utilities by default' );
+
+	$reject_utilities = static function () {
+		return 'fishdan/Utilities';
+	};
+	add_filter( 'dfish_substack_github_repo', $reject_utilities );
+	same( '', Updates::github_repo(), 'fishdan/Utilities is rejected as the plugin update repository' );
+	remove_filter( 'dfish_substack_github_repo', $reject_utilities );
+
+	$use_dedicated_repo = static function () {
+		return 'fishdan-plugins/fishdan-substack';
+	};
+	add_filter( 'dfish_substack_github_repo', $use_dedicated_repo );
+	same( 'fishdan-plugins/fishdan-substack', Updates::github_repo(), 'update repository is configurable' );
+	same( 'https://github.com/fishdan-plugins/fishdan-substack/', Updates::repo_url(), 'configured repository becomes the GitHub update URL' );
+
+	if ( ! Updates::checker() ) {
+		Updates::register();
+	}
+	check( is_object( Updates::checker() ), 'GitHub update checker is registered when a dedicated repository is configured' );
+	$plugin_data = get_file_data(
+		DFISH_SUBSTACK_FILE,
+		array(
+			'Version'   => 'Version',
+			'UpdateURI' => 'Update URI',
+		)
+	);
+	same( DFISH_SUBSTACK_VERSION, $plugin_data['Version'], 'plugin header Version matches the version constant' );
+	same( 'https://github.com/fishdan-plugins', $plugin_data['UpdateURI'], 'plugin header points updates at the fishdan-plugins organization' );
+
+	$team_passwords_release = (object) array(
+		'tag_name' => 'v0.1',
+		'assets'   => array(
+			(object) array( 'name' => 'team-passwords-0.1.zip' ),
+		),
+	);
+	check(
+		! Updates::release_has_plugin_zip( '0.1', $team_passwords_release ),
+		'Team Passwords releases are ignored by the Substack update filter'
+	);
+
+	$substack_release = (object) array(
+		'tag_name' => 'v0.1.1',
+		'assets'   => array(
+			(object) array( 'name' => 'fishdan-substack.zip' ),
+		),
+	);
+	check(
+		Updates::release_has_plugin_zip( '0.1.1', $substack_release ),
+		'releases with fishdan-substack.zip are accepted'
+	);
+
+	$strategies = Updates::only_github_releases(
+		array(
+			'latest_release' => 'release-strategy',
+			'latest_tag'     => 'tag-strategy',
+			'branch'         => 'branch-strategy',
+		)
+	);
+	same( array( 'latest_release' => 'release-strategy' ), $strategies, 'update detection uses GitHub releases only' );
+
+	$github_filter = static function ( $preempt, $args, $url ) {
+		$host = (string) wp_parse_url( $url, PHP_URL_HOST );
+		$path = (string) wp_parse_url( $url, PHP_URL_PATH );
+		if ( 'api.github.com' !== $host ) {
+			return $preempt;
+		}
+
+		$releases = array(
+			array(
+				'tag_name'   => 'v0.1',
+				'draft'      => false,
+				'prerelease' => false,
+				'created_at' => '2025-08-08T18:19:46Z',
+				'zipball_url'=> 'https://api.github.com/repos/fishdan-plugins/fishdan-substack/zipball/v0.1',
+				'body'       => 'Unrelated asset',
+				'assets'     => array(
+					array(
+						'name'                 => 'team-passwords-0.1.zip',
+						'url'                  => 'https://api.github.com/repos/fishdan-plugins/fishdan-substack/releases/assets/1',
+						'browser_download_url' => 'https://github.com/fishdan-plugins/fishdan-substack/releases/download/v0.1/team-passwords-0.1.zip',
+						'download_count'       => 1,
+					),
+				),
+			),
+			array(
+				'tag_name'   => 'v0.1.2',
+				'draft'      => false,
+				'prerelease' => false,
+				'created_at' => '2026-12-24T18:00:00Z',
+				'zipball_url'=> 'https://api.github.com/repos/fishdan-plugins/fishdan-substack/zipball/v0.1.2',
+				'body'       => 'Substack publisher update',
+				'assets'     => array(
+					array(
+						'name'                 => 'fishdan-substack.zip',
+						'url'                  => 'https://api.github.com/repos/fishdan-plugins/fishdan-substack/releases/assets/2',
+						'browser_download_url' => 'https://github.com/fishdan-plugins/fishdan-substack/releases/download/v0.1.2/fishdan-substack.zip',
+						'download_count'       => 1,
+					),
+				),
+			),
+		);
+
+		$body = null;
+		if ( '/repos/fishdan-plugins/fishdan-substack/releases' === $path ) {
+			$body = $releases;
+		} elseif ( 0 === strpos( $path, '/repos/fishdan-plugins/fishdan-substack/contents/' ) ) {
+			return array(
+				'headers'  => array(),
+				'body'     => wp_json_encode( array( 'message' => 'Not Found' ) ),
+				'response' => array(
+					'code'    => 404,
+					'message' => 'Not Found',
+				),
+				'cookies'  => array(),
+				'filename' => null,
+			);
+		}
+
+		if ( null === $body ) {
+			return $preempt;
+		}
+
+		return array(
+			'headers'  => array(),
+			'body'     => wp_json_encode( $body ),
+			'response' => array(
+				'code'    => 200,
+				'message' => 'OK',
+			),
+			'cookies'  => array(),
+			'filename' => null,
+		);
+	};
+	add_filter( 'pre_http_request', $github_filter, 9, 3 );
+	$checker = Updates::checker();
+	$checker->checkForUpdates();
+	$available = $checker->getUpdate();
+	check( is_object( $available ), 'a newer GitHub release is offered as a WordPress update' );
+	if ( is_object( $available ) ) {
+		same( '0.1.2', $available->version, 'update version comes from the matching release tag' );
+		same(
+			'https://github.com/fishdan-plugins/fishdan-substack/releases/download/v0.1.2/fishdan-substack.zip',
+			$available->download_url,
+			'update downloads the stable fishdan-substack.zip asset'
+		);
+	}
+	remove_filter( 'pre_http_request', $github_filter, 9 );
+	remove_filter( 'dfish_substack_github_repo', $use_dedicated_repo );
 
 	// A URL change must not send the old cookie to a different host.
 	$credentials->save( 'https://other.substack.com', '' );

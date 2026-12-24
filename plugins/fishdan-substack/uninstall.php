@@ -32,6 +32,8 @@ foreach ( $dfish_substack_post_meta as $dfish_substack_key ) {
 
 delete_option( 'dfish_substack_options' );
 delete_option( 'dfish_substack_credentials' );
+delete_option( 'external_updates-fishdan-substack' );
+delete_site_option( 'external_updates-fishdan-substack' );
 
 wp_unschedule_hook( 'dfish_substack_process_post' );
 wp_unschedule_hook( 'dfish_substack_verify_post' );
