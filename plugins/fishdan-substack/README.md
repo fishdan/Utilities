@@ -76,7 +76,9 @@ Check the Substack box on the WordPress post editor.
 - The site URL hostname must resolve **on the server**. If WordPress is `http://wpdev.local` and the server cannot resolve `wpdev.local`, the cron loopback request fails even after you reload the post. On the server, map that hostname to `127.0.0.1`. Other computers on the LAN should map it to the server's LAN address.
 - **Needs review**: conversion failed. Nothing was sent.
 - **Connection needed**: the cookie is missing or rejected.
-- **Substack draft created**: open the **Open Substack draft** link. The draft is on the connected publication, not in WordPress.
+- **Substack draft created**: open the **Open Substack draft** link, or use **Publish on Substack**. The draft is on the connected publication, not in WordPress.
+
+Users who can publish posts also see **Publish on Substack** in the Substack box on the post edit screen. That control is a link. It opens the stored draft editor URL when one is saved, otherwise it builds `{publication}/publish/post/{draft id}` from the stored draft ID, otherwise it opens `{publication}/publish/posts/drafts`. It does not publish the Substack post or email subscribers.
 
 You can also run the due job with WP-CLI:
 

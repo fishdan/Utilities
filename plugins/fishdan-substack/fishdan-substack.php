@@ -3,7 +3,7 @@
  * Plugin Name:       fishdan Substack Publisher
  * Plugin URI:        https://www.fishdan.com/
  * Description:       Publishes new WordPress posts to a Substack publication as drafts or emailed posts.
- * Version:           0.1.0
+ * Version:           0.1.1
  * Requires at least: 6.2
  * Requires PHP:      8.0
  * Author:            Daniel Fishman
@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'DFISH_SUBSTACK_VERSION', '0.1.0' );
+define( 'DFISH_SUBSTACK_VERSION', '0.1.1' );
 define( 'DFISH_SUBSTACK_FILE', __FILE__ );
 define( 'DFISH_SUBSTACK_DIR', plugin_dir_path( __FILE__ ) );
 

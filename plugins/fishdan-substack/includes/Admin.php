@@ -373,6 +373,8 @@ final class Admin {
 	}
 
 	public function render_meta_box( \WP_Post $post ): void {
+		$this->render_publish_button( $post->ID );
+
 		$status = $this->publisher->status( $post->ID );
 		$mode   = Options::get()['mode'];
 
@@ -489,6 +491,48 @@ final class Admin {
 		}
 
 		printf( '<span title="%s">%s</span>', esc_attr( $status['error'] ), esc_html( $this->state_label( $status['state'] ) ) );
+	}
+
+	/**
+	 * Dashboard URL for the Publish on Substack button.
+	 *
+	 * Prefers the stored editor URL, then a URL built from the stored draft ID,
+	 * then the publication drafts list. This never publishes or emails.
+	 */
+	public function dashboard_url( int $post_id ): string {
+		$status   = $this->publisher->status( $post_id );
+		$edit_url = esc_url_raw( trim( $status['edit_url'] ) );
+		if ( '' !== $edit_url ) {
+			return $edit_url;
+		}
+
+		$publication = $this->credentials->publication_url();
+		if ( '' === $publication ) {
+			return '';
+		}
+
+		if ( $status['post_id'] > 0 ) {
+			return $this->api->edit_url( $status['post_id'] );
+		}
+
+		return $this->api->drafts_url();
+	}
+
+	private function render_publish_button( int $post_id ): void {
+		if ( ! current_user_can( 'publish_posts' ) ) {
+			return;
+		}
+
+		$url = $this->dashboard_url( $post_id );
+		if ( '' === $url ) {
+			return;
+		}
+
+		printf(
+			'<p><a class="button button-secondary" href="%1$s" target="_blank" rel="noopener noreferrer">%2$s</a></p>',
+			esc_url( $url ),
+			esc_html__( 'Publish on Substack', 'fishdan-substack' )
+		);
 	}
 
 	private function post_action_link(
