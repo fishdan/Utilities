@@ -400,6 +400,89 @@ try {
 	same( Publisher::STATE_NEEDS_REVIEW, $publisher->status( $bad_id )['state'], 'unsupported content needs review' );
 	same( 0, count( $fake->calls ), 'unsupported content sends no Substack requests' );
 
+	$admin_user = get_user_by( 'login', 'admin' );
+	check( $admin_user instanceof WP_User, 'local WordPress admin user exists for button checks' );
+	wp_set_current_user( $admin_user->ID );
+
+	$contributor_id = wp_insert_user(
+		array(
+			'user_login' => 'substack-contributor',
+			'user_pass'  => wp_generate_password( 20 ),
+			'user_email' => 'substack-contributor@example.com',
+			'role'       => 'contributor',
+		)
+	);
+	check( ! is_wp_error( $contributor_id ), 'contributor user can be created for capability checks' );
+
+	$admin_ui = new Admin( $credentials, $api, $publisher );
+	$credentials->save( 'https://test.substack.com', 's%3Atest-cookie' );
+
+	$button_post_id = make_post( block_content(), 'Button Post', 'button-post' );
+	$created[]      = $button_post_id;
+	same(
+		'https://test.substack.com/publish/posts/drafts',
+		$admin_ui->dashboard_url( $button_post_id ),
+		'posts without a stored draft link to the publication drafts list'
+	);
+
+	update_post_meta( $button_post_id, '_dfish_substack_post_id', 230306882 );
+	same(
+		'https://test.substack.com/publish/post/230306882',
+		$admin_ui->dashboard_url( $button_post_id ),
+		'draft ID without a stored edit URL builds the Substack editor URL'
+	);
+
+	update_post_meta( $button_post_id, '_dfish_substack_edit_url', 'https://test.substack.com/publish/post/230306882?saved=1' );
+	same(
+		'https://test.substack.com/publish/post/230306882?saved=1',
+		$admin_ui->dashboard_url( $button_post_id ),
+		'stored edit URL is preferred over a rebuilt editor URL'
+	);
+
+	update_post_meta( $button_post_id, '_dfish_substack_edit_url', 'javascript:alert(1)' );
+	same(
+		'https://test.substack.com/publish/post/230306882',
+		$admin_ui->dashboard_url( $button_post_id ),
+		'unusable stored edit URLs fall back to the draft ID'
+	);
+
+	update_post_meta( $button_post_id, '_dfish_substack_edit_url', 'https://test.substack.com/publish/post/230306882' );
+	$publish_calls_before_button = $fake->count( 'POST', '/api/v1/drafts/100/publish' ) + $fake->count( 'POST', '/api/v1/drafts/101/publish' );
+	ob_start();
+	$admin_ui->render_meta_box( get_post( $button_post_id ) );
+	$button_html = (string) ob_get_clean();
+	check( false !== strpos( $button_html, 'Publish on Substack' ), 'publish_posts users see the Publish on Substack button' );
+	check( false !== strpos( $button_html, 'href="https://test.substack.com/publish/post/230306882"' ), 'button href uses the escaped dashboard URL' );
+	check( false !== strpos( $button_html, 'target="_blank"' ), 'button opens in a new tab' );
+	check( false !== strpos( $button_html, 'rel="noopener noreferrer"' ), 'button sets noopener noreferrer' );
+	same(
+		$publish_calls_before_button,
+		$fake->count( 'POST', '/api/v1/drafts/100/publish' ) + $fake->count( 'POST', '/api/v1/drafts/101/publish' ),
+		'rendering the button does not publish on Substack'
+	);
+
+	update_post_meta( $button_post_id, '_dfish_substack_edit_url', 'https://test.substack.com/publish/post/1" onclick="alert(1)' );
+	ob_start();
+	$admin_ui->render_meta_box( get_post( $button_post_id ) );
+	$escaped_html = (string) ob_get_clean();
+	preg_match( '/<a class="button button-secondary" href="([^"]*)"[^>]*>Publish on Substack<\/a>/', $escaped_html, $escaped_match );
+	check( ! empty( $escaped_match[1] ), 'escaped Publish on Substack button is still rendered' );
+	check( false === strpos( $escaped_match[0], ' onclick=' ), 'button tag does not gain an onclick attribute from a stored URL' );
+	check( false === strpos( $escaped_match[1], '"' ), 'button href does not contain a raw quote' );
+	check( false === strpos( $escaped_html, 'publish/post/1"' ), 'button href is escaped' );
+
+	wp_set_current_user( (int) $contributor_id );
+	ob_start();
+	$admin_ui->render_meta_box( get_post( $button_post_id ) );
+	$contributor_html = (string) ob_get_clean();
+	check( false === strpos( $contributor_html, 'Publish on Substack' ), 'users without publish_posts do not see the button' );
+	wp_set_current_user( $admin_user->ID );
+
+	if ( ! is_wp_error( $contributor_id ) ) {
+		require_once ABSPATH . 'wp-admin/includes/user.php';
+		wp_delete_user( (int) $contributor_id );
+	}
+
 	// A URL change must not send the old cookie to a different host.
 	$credentials->save( 'https://other.substack.com', '' );
 	same( false, $credentials->has_token(), 'changing the publication URL clears the old cookie' );

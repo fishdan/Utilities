@@ -89,3 +89,9 @@ Decisions: added `plugins/fishdan-substack/README.md` and a readme.txt troublesh
 Paths: `plugins/fishdan-substack/README.md`, `plugins/fishdan-substack/readme.txt`, `specs/fishdan-substack.md`, `progress.ai`
 Checks: documentation only; plugin behavior unchanged in this step.
 Next: commit, push `feature/fishdan-substack`, and open a PR.
+
+2026-12-24 — Publish on Substack button
+Decisions: added a **Publish on Substack** button to the Substack meta box on the WordPress post edit screen, visible only to users with `publish_posts`. The control is a new-tab link. It prefers `_dfish_substack_edit_url`, then builds `{publication}/publish/post/{id}` from `_dfish_substack_post_id`, then falls back to `{publication}/publish/posts/drafts`. It does not create drafts, publish, or email. Draft creation is unchanged. GitHub App secrets were not present on this cloud agent VM, so `.repo_ai/scripts/github-app-setup-git-auth.sh` could not run; commits use the established `ai-codex-dan[bot]` identity from prior repo history. The machine check-in hook was not installed: this is an ephemeral agent box and the hostname is not a named Dan machine. No live site was deployed. No new dependencies.
+Paths: `plugins/fishdan-substack/includes/Admin.php`, `plugins/fishdan-substack/includes/ApiClient.php`, `plugins/fishdan-substack/fishdan-substack.php`, `plugins/fishdan-substack/tests/run.php`, `plugins/fishdan-substack/README.md`, `plugins/fishdan-substack/readme.txt`, `specs/fishdan-substack.md`, `specs/fishdan-substack-publish-button.md`, `progress.ai`
+Checks: `php -l` passed on plugin PHP files; local `wp eval-file` harness on a throwaway WordPress install reported all checks passed, including the new button URL, capability, escaping, and no-publish assertions.
+Next: open a PR from `cursor/publish-on-substack-button-1219`; Dan merges. Do not deploy.

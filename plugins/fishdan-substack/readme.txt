@@ -4,7 +4,7 @@ Tags: substack, newsletter, publishing
 Requires at least: 6.2
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 0.1.0
+Stable tag: 0.1.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -92,6 +92,9 @@ The plugin queues WP-Cron. Cron runs when someone loads the WordPress site, and 
 Any user who can publish an enabled post type can trigger it. By default only Posts are enabled. The Substack byline is the connected Substack account.
 
 == Changelog ==
+
+= 0.1.1 =
+* Adds a Publish on Substack button on the post edit screen for users who can publish posts. The button opens the stored Substack draft, or the publication drafts list, in a new tab. It does not publish or email.
 
 = 0.1.0 =
 * Initial release.

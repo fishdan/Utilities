@@ -19,6 +19,7 @@ Default mode is drafts only. Publish-and-email is a separate explicit setting.
 - Featured image handling: cover plus first body image, cover only, or omit. Excerpt may be used as the Substack subtitle.
 - Unsupported blocks or HTML fail closed: the post is marked needs review and nothing is sent.
 - Per-post status appears in a side meta box and a posts-list column. Admins can retry or check Substack status. Retry after a live publish only re-checks status.
+- Users with `publish_posts` also see a **Publish on Substack** button in that meta box. It links to the stored draft editor URL, or to a URL built from the stored draft ID and publication URL, or to the publication drafts list. The button does not publish or email. See `specs/fishdan-substack-publish-button.md`.
 - Uninstall deletes local options, post meta, and scheduled hooks. It does not change Substack posts.
 
 ## Supported conversion

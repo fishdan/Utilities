@@ -324,6 +324,10 @@ final class ApiClient {
 		return $this->credentials->publication_url() . '/publish/post/' . $post_id;
 	}
 
+	public function drafts_url(): string {
+		return $this->credentials->publication_url() . '/publish/posts/drafts';
+	}
+
 	public function public_url( string $slug ): string {
 		return $this->credentials->publication_url() . '/p/' . rawurlencode( $slug );
 	}
