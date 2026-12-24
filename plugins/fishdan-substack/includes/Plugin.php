@@ -41,6 +41,7 @@ final class Plugin {
 		add_action( 'dfish_substack_verify_post', array( $this->publisher, 'verify_email' ) );
 
 		$this->admin->register();
+		Updates::register();
 	}
 
 	public static function activate(): void {

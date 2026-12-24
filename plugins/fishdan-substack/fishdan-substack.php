@@ -10,6 +10,7 @@
  * Author URI:        https://www.fishdan.com/
  * License:           GPL-2.0-or-later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
+ * Update URI:        https://github.com/fishdan-plugins
  * Text Domain:       fishdan-substack
  *
  * @package DFish\Substack
@@ -22,6 +23,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 define( 'DFISH_SUBSTACK_VERSION', '0.1.1' );
 define( 'DFISH_SUBSTACK_FILE', __FILE__ );
 define( 'DFISH_SUBSTACK_DIR', plugin_dir_path( __FILE__ ) );
+
+// Dedicated GitHub repository as owner/name. Leave empty until the plugin
+// moves to the fishdan-plugins organization. Do not set this to fishdan/Utilities.
+// Override here, or with the dfish_substack_github_repo filter.
+if ( ! defined( 'DFISH_SUBSTACK_GITHUB_REPO' ) ) {
+	define( 'DFISH_SUBSTACK_GITHUB_REPO', '' );
+}
 
 spl_autoload_register(
 	static function ( $class_name ) {

@@ -6,10 +6,49 @@ Substack has no public API for creating posts. This plugin uses the same private
 
 ## Install
 
-1. Copy this folder to `wp-content/plugins/fishdan-substack`.
-2. Make sure the web server user can read the plugin files and enter the plugin directories. Owner-only permissions such as `700` / `600` make WordPress report `Plugin file does not exist` and deactivate the plugin.
-3. Activate **fishdan Substack Publisher**.
-4. Open **Settings > Substack Publisher**.
+1. After the plugin has a dedicated repository under the `fishdan-plugins` organization, download `fishdan-substack.zip` from that repository's GitHub release.
+2. In WordPress, open **Plugins > Add New > Upload Plugin**, choose that zip, and install it. WordPress unpacks the archive to `wp-content/plugins/fishdan-substack`.
+3. You can also copy this folder to `wp-content/plugins/fishdan-substack`.
+4. Make sure the web server user can read the plugin files and enter the plugin directories. Owner-only permissions such as `700` / `600` make WordPress report `Plugin file does not exist` and deactivate the plugin.
+5. Activate **fishdan Substack Publisher**.
+6. Open **Settings > Substack Publisher**.
+
+The first install must be a version that already contains the GitHub update checker. After that, newer GitHub releases appear as plugin updates.
+
+## Updates
+
+WordPress does not check GitHub on its own. This plugin uses Plugin Update Checker to read releases of a configured GitHub repository.
+
+`fishdan/Utilities` is the wrong release source. That repository holds several plugins and a shared release stream. The plugin is planned to move to its own repository under the `fishdan-plugins` organization. Until that repository exists, leave `DFISH_SUBSTACK_GITHUB_REPO` empty. Do not create a Utilities tag or release for this plugin.
+
+Configure the target repository in one of these ways:
+
+- Set `DFISH_SUBSTACK_GITHUB_REPO` in `fishdan-substack.php` to `owner/name`, for example `fishdan-plugins/fishdan-substack` once that repository exists.
+- Or add a `dfish_substack_github_repo` filter that returns the same `owner/name` value.
+
+The checker ignores `fishdan/Utilities` even if that value is supplied.
+
+- The checker looks through recent releases of the configured repository and accepts only a release that has the asset `fishdan-substack.zip`.
+- It compares that release tag, without a leading `v`, to the installed plugin version.
+- When a newer version exists, WordPress shows the update on **Dashboard > Updates** and on **Plugins**, next to **fishdan Substack Publisher**. Use **Update now** or the Plugins screen update link. WordPress replaces `wp-content/plugins/fishdan-substack` with the zip contents.
+- **View details** uses this plugin's `readme.txt` changelog.
+
+Sites need outbound HTTPS to `api.github.com` and `github.com`.
+
+## Publish a release
+
+Do not publish this plugin from `fishdan/Utilities`. After the dedicated `fishdan-plugins` repository exists:
+
+1. Set the same version in the plugin header `Version`, `DFISH_SUBSTACK_VERSION`, and `readme.txt` `Stable tag`.
+2. Set `DFISH_SUBSTACK_GITHUB_REPO` to that repository's `owner/name`.
+3. In `.github/workflows/fishdan-substack-release.yml`, set `RELEASE_REPOSITORY` to the same `owner/name`.
+4. Create a GitHub release whose tag is `v` plus that version, for example `v0.1.1`. You can also push that tag.
+5. The workflow builds `fishdan-substack.zip` from the plugin folder and attaches it to the release. The zip contains one top-level folder, `fishdan-substack`.
+6. The workflow fails if the tag is `vMAJOR.MINOR.PATCH` and the plugin version files do not match the tag.
+
+While the plugin still lives in `fishdan/Utilities`, the workflow only builds `fishdan-substack.zip` as a workflow artifact. It does not create a tag or GitHub release.
+
+Do not rename the asset. The update checker looks for `fishdan-substack.zip`.
 
 ## Connect
 
@@ -105,6 +144,12 @@ Leave the mode on **Create drafts only** until you have checked a generated draf
 ### DevTools or another debugger is not involved, but the cookie still fails after a salt change
 
 If WordPress security salts change, the saved cookie can no longer be decrypted. Paste the cookie again and save.
+
+### WordPress does not offer a plugin update
+
+The installed copy must already include the GitHub update checker. A tree copied from this repository before that checker existed will not see later releases until you install a checker-enabled zip once.
+
+Confirm `DFISH_SUBSTACK_GITHUB_REPO` names the dedicated `fishdan-plugins` repository, that repository's latest matching release has the asset `fishdan-substack.zip`, and the site can reach `api.github.com`. On **Plugins**, use **Check for updates** if Plugin Update Checker shows that link.
 
 ## Supported content
 
